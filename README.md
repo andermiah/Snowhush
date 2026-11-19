@@ -44,6 +44,10 @@ Choose Mode › Rain and rain beats down instead of snow, splashing where it lan
 
 Choose Mode › Cherry Blossom and pink petals fall instead of snow. Curved like a spoon, they glint as they tumble and glow where the light comes through them, and now and then a whole flower on its stalk spins down. They heap up and scatter just as leaves do, and with Wilt Petals on, the fallen ones brown from their edges before they go. Melt Snow and Clear Snow become Wilt Petals and Clear Petals.
 
+## Live Weather (Linux)
+
+Add a line with your city to `~/.config/snowhush/settings`, such as `weatherCity=Denver`, and choose Mode › Live Weather. Then what falls follows the weather in that city. Snowhush asks Open-Meteo with `curl` every 15 minutes, and at once when you turn it on. Snow shows snow, rain, drizzle and storms show rain, and sleet or freezing rain shows both. Light weather falls at 25%, moderate at 50%, and heavy at 75%. When nothing falls, the season falls at 50%: snow in winter, petals in spring, leaves in autumn, and nothing in summer. Seasons turn round south of the equator. Pick a mode or an intensity by hand, and Live Weather turns off. If the city is not found or the network is down, the log tells you, and what falls stays the same.
+
 ## Halloween
 
 From October 30 until dawn on November 1 the snow turns spooky: jack-o'-lanterns glow in the drift and ghosts pop up out of it with signs. Choose Mode › Halloween to have it any other day, as long as snow is falling.
