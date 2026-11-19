@@ -28,11 +28,12 @@ use crate::chores;
 use crate::kwin;
 use crate::light::{self, Shade, daylight};
 use crate::log;
-use crate::prefs::Settings;
+use crate::prefs::{self, Settings};
 use crate::render::{Ambient, Gpu};
 use crate::screen::{self, PowerBudget, Screen};
 use crate::source::{Demand, Report, Shared, Source};
 use crate::tray::Tray;
+use crate::weather;
 use crate::windows::{self, Area};
 
 pub enum Command {
@@ -66,6 +67,13 @@ pub enum Command {
     Backdrops(Vec<Shade>),
     /// The desktop turned light or dark.
     Light(bool),
+    /// Live Weather turned on or off.
+    LiveWeather(bool),
+    /// What the weather says falls, and how much in percent; none keeps what falls now.
+    Weather {
+        picked: Option<Picked>,
+        intensity: u32,
+    },
     Quit,
 }
 
@@ -103,6 +111,8 @@ pub struct App {
     light_at: Instant,
     /// Asks the chores for the desktop pictures again.
     backdrops_wanted: mpsc::Sender<()>,
+    /// Turns the weather thread on and off.
+    weather: mpsc::Sender<bool>,
     stats: Stats,
 }
 
@@ -179,6 +189,7 @@ pub fn run() -> Result<(), String> {
         chores_at: now,
         light_at: now,
         backdrops_wanted: chores::start(bus.clone(), commands.clone()),
+        weather: weather::start(commands.clone()),
         stats: Stats::new(now),
     };
     let result = 'run: {
@@ -193,6 +204,9 @@ pub fn run() -> Result<(), String> {
 
         use ksni::blocking::TrayMethods;
         app.tray = Tray::new(settings, commands.clone()).assume_sni_available(true).spawn().inspect_err(|error| log!("tray: {error}")).ok();
+        if app.settings.live_weather {
+            let _ = app.weather.send(true);
+        }
         watch_lock(&bus, commands);
 
         loop {
@@ -365,6 +379,23 @@ impl App {
             Command::Light(light) => {
                 if let Some(tray) = &self.tray {
                     tray.update(|tray| tray.light = light);
+                }
+            }
+            Command::LiveWeather(on) => {
+                self.settings.live_weather = on;
+                let _ = self.weather.send(on);
+            }
+            Command::Weather { picked, intensity } => {
+                // A reply already on its way when Live Weather was turned off, or a mode picked by hand.
+                if !self.settings.live_weather {
+                    return;
+                }
+                if let Some(picked) = picked {
+                    self.command(Command::Mode { picked, calm: !prefs::animations_enabled() });
+                }
+                self.command(Command::Intensity(intensity as f32 / 100.0));
+                if let Some(tray) = &self.tray {
+                    tray.update(|tray| tray.show_weather(picked, intensity));
                 }
             }
         }

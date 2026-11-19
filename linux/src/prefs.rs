@@ -31,6 +31,8 @@ pub struct Settings {
     pub max_performance: bool,
     /// How opaque what falls is drawn, in percent.
     pub opacity: u32,
+    /// What falls follows the weather in the settings' `weatherCity`.
+    pub live_weather: bool,
 }
 
 impl Settings {
@@ -63,6 +65,7 @@ impl Settings {
             halloween: Choice { on: read("halloweenOn").is_some_and(|v| v != 0), skipped: read("halloweenSkipped").unwrap_or(0) },
             max_performance: read("performance").is_some_and(|v| v == 1),
             opacity: read("fallingOpacity").map_or(100, |v| v.clamp(10, 100)),
+            live_weather: read("liveWeather").is_some_and(|v| v != 0),
             picked: Picked::load(read("mode"), read("autumn"), read("mixed"), [read("mix0"), read("mix1")]),
         };
         if stamped.is_none() {
@@ -74,7 +77,7 @@ impl Settings {
     pub fn save(&self) {
         let Some(folder) = config_dir() else { return };
         let text = format!(
-            "intensity={}\nsettleGround={}\nsettlePanel={}\nmeltSnow={}\nsnowOnWindows={}\nbehindWindows={}\nshowOverFullScreen={}\nshowInScreenshots={}\ninstalledAt={}\nhalloweenOn={}\nhalloweenSkipped={}\nmode={}\nmixed={}\nmix0={}\nmix1={}\nautumn={}\nperformance={}\nfallingOpacity={}\n",
+            "intensity={}\nsettleGround={}\nsettlePanel={}\nmeltSnow={}\nsnowOnWindows={}\nbehindWindows={}\nshowOverFullScreen={}\nshowInScreenshots={}\ninstalledAt={}\nhalloweenOn={}\nhalloweenSkipped={}\nmode={}\nmixed={}\nmix0={}\nmix1={}\nautumn={}\nperformance={}\nfallingOpacity={}\nliveWeather={}\n{}",
             self.intensity,
             self.ground as u32,
             self.panel as u32,
@@ -92,11 +95,22 @@ impl Settings {
             modes::number(self.picked.mix[1]),
             (self.picked.mode == Mode::Autumn) as u32,
             self.max_performance as u32,
-            self.opacity
+            self.opacity,
+            self.live_weather as u32,
+            // Only typed in by hand, so kept as it was.
+            weather_city().map_or(String::new(), |city| format!("weatherCity={city}\n"))
         );
         let _ = std::fs::create_dir_all(&folder);
         let _ = write_whole(&folder.join("settings"), text.as_bytes());
     }
+}
+
+/// The city Live Weather follows, from a `weatherCity=` line in the settings.
+pub fn weather_city() -> Option<String> {
+    let text = std::fs::read_to_string(config_dir()?.join("settings")).ok()?;
+    text.lines()
+        .find_map(|line| line.split_once('=').filter(|(key, _)| key.trim() == "weatherCity").map(|(_, city)| city.trim().to_string()))
+        .filter(|city| !city.is_empty())
 }
 
 fn now() -> u32 {

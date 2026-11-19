@@ -5,6 +5,7 @@ use calloop::channel::Sender;
 use ksni::menu::{CheckmarkItem, MenuItem, RadioGroup, RadioItem, StandardItem, SubMenu};
 
 use snowhush_core::halloween::Today;
+use snowhush_core::modes::Picked;
 use snowhush_core::simulation::Mode;
 use snowhush_core::text::{self, tr};
 
@@ -63,6 +64,7 @@ impl Tray {
 
     fn change(&mut self, change: impl FnOnce(&mut Settings) -> Command) {
         let command = change(&mut self.settings);
+        self.by_hand(&command);
         self.settings.save();
         let _ = self.commands.send(command);
     }
@@ -74,9 +76,27 @@ impl Tray {
     }
 
     fn switch_modes(&mut self) {
+        self.by_hand(&Command::Mode { picked: self.settings.picked, calm: false });
         self.settings.save();
         let calm = !prefs::animations_enabled();
         let _ = self.commands.send(Command::Mode { picked: self.settings.picked, calm });
+    }
+
+    /// A mode or an intensity picked by hand turns Live Weather off, before the pick reaches the loop.
+    fn by_hand(&mut self, command: &Command) {
+        if self.settings.live_weather && matches!(command, Command::Mode { .. } | Command::Intensity(_)) {
+            self.settings.live_weather = false;
+            let _ = self.commands.send(Command::LiveWeather(false));
+        }
+    }
+
+    /// Shows what the weather made fall, as if picked.
+    pub fn show_weather(&mut self, picked: Option<Picked>, intensity: u32) {
+        if let Some(picked) = picked {
+            self.settings.picked = picked;
+        }
+        self.settings.intensity = intensity;
+        self.settings.save();
     }
 }
 
@@ -178,6 +198,21 @@ impl ksni::Tray for Tray {
                 .into(),
             );
         }
+        kinds.insert(
+            0,
+            CheckmarkItem {
+                label: tr("live_weather").into(),
+                checked: settings.live_weather,
+                activate: Box::new(|tray: &mut Tray| {
+                    tray.settings.live_weather = !tray.settings.live_weather;
+                    tray.settings.save();
+                    let _ = tray.commands.send(Command::LiveWeather(tray.settings.live_weather));
+                }),
+                ..Default::default()
+            }
+            .into(),
+        );
+        kinds.insert(1, MenuItem::Separator);
         kinds.extend([
             MenuItem::Separator,
             CheckmarkItem {
