@@ -39,7 +39,7 @@ fn hour() -> f32 {
 }
 
 /// The local year, the month counted from 1, the day of the month and the hour.
-fn local_time() -> Option<(u32, u32, u32, f32)> {
+pub fn local_time() -> Option<(u32, u32, u32, f32)> {
     unsafe {
         let now = libc::time(std::ptr::null_mut());
         let mut local: libc::tm = std::mem::zeroed();

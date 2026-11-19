@@ -11,6 +11,7 @@ mod snow;
 mod source;
 mod sway;
 mod tray;
+mod weather;
 mod windows;
 
 fn main() {
